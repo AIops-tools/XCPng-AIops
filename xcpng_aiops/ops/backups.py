@@ -177,11 +177,13 @@ def backup_failure_rca(conn: Any, limit: int = DEFAULT_LOG_LIMIT) -> dict:
                 )
 
     jobs_with_failures = [e for e in per_job.values() if e["badRuns"]]
+    complete = not log_page["truncated"] and all(log.get("status") for log in logs)
     return {
         "logsExamined": len(logs),
         "inputTruncated": bool(log_page["truncated"]),
         "jobsSeen": len(per_job),
         "jobsWithFailures": len(jobs_with_failures),
         "jobs": sorted(per_job.values(), key=lambda e: -e["badRuns"]),
-        "healthy": not jobs_with_failures,
+        "complete": complete,
+        "healthy": False if jobs_with_failures else (True if complete else None),
     }

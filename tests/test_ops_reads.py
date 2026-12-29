@@ -85,7 +85,8 @@ def test_vm_stats_computes_averages_and_memory_percent():
 def test_vm_stats_non_dict_payload():
     conn = MagicMock()
     conn.get.return_value = None
-    assert vm_ops.vm_stats(conn, "vm-1")["stats"] == {}
+    with pytest.raises(ValueError, match="statistics"):
+        vm_ops.vm_stats(conn, "vm-1")
 
 
 @pytest.mark.unit

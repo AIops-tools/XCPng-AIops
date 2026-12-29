@@ -198,13 +198,15 @@ def sr_usage_rca(conn: Any) -> dict:
     # State the priority in the payload: a consumer — notably a smaller local
     # model — should not have to infer urgency from list position.
     findings = [{**f, "rank": i} for i, f in enumerate(findings, 1)]
+    complete = not sr_page["truncated"] and not vdi_page["truncated"]
     return {
         "srsAnalyzed": len(disk_srs),
         "vdisAnalyzed": len(vdis),
         "inputTruncated": bool(sr_page["truncated"] or vdi_page["truncated"]),
         "orphanedVdis": len(orphaned),
         "findings": findings,
-        "healthy": not findings,
+        "complete": complete,
+        "healthy": False if findings else (True if complete else None),
         "thresholds": {
             "nearFullPercent": SR_NEAR_FULL_PERCENT,
             "criticalPercent": SR_CRITICAL_PERCENT,

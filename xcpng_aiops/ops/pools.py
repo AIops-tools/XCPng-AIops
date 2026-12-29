@@ -76,12 +76,20 @@ def pool_patch_ha_posture(conn: Any, pool_id: str | None = None) -> dict:
 
     results = []
     findings_total = 0
+    complete = bool(pools) and all(h.get("pool") for h in hosts)
     for pool in pools:
         pool_hosts = [h for h in hosts if h.get("pool") == pool.get("id")]
         rows = [_host_patch_row(conn, h) for h in pool_hosts]
         findings: list[dict] = []
+        pool_complete = bool(pool.get("id") and rows) and all(
+            r["id"] and r["missingPatches"] is not None and r["version"]
+            and isinstance(r["rebootRequired"], bool) for r in rows
+        ) and (len(rows) == 1 or isinstance(pool.get("haEnabled"), bool))
+        complete = complete and pool_complete
 
-        unpatched = [r for r in rows if (r.get("missingPatches") or 0) > 0]
+        unpatched = [
+            r for r in rows if r["missingPatches"] is not None and r["missingPatches"] > 0
+        ]
         if unpatched:
             findings.append(
                 {
@@ -134,6 +142,7 @@ def pool_patch_ha_posture(conn: Any, pool_id: str | None = None) -> dict:
                 "id": pool.get("id"),
                 "haEnabled": pool.get("haEnabled"),
                 "hosts": rows,
+                "complete": pool_complete,
                 "findings": findings,
             }
         )
@@ -141,5 +150,6 @@ def pool_patch_ha_posture(conn: Any, pool_id: str | None = None) -> dict:
     return {
         "poolsAnalyzed": len(results),
         "pools": results,
-        "healthy": findings_total == 0,
+        "complete": complete,
+        "healthy": False if findings_total else (True if complete else None),
     }

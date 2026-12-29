@@ -326,4 +326,4 @@ def test_pool_posture_unknown_patches_tolerated():
     result = pool_patch_ha_posture(conn)
     row = result["pools"][0]["hosts"][0]
     assert row["missingPatches"] is None
-    assert result["healthy"] is True
+    assert result["healthy"] is None and not result["complete"]

@@ -94,12 +94,8 @@ def _state_findings(vm: dict) -> list[dict]:
     return findings
 
 
-def _pressure_findings(conn: Any, vm: dict) -> list[dict]:
-    """CPU/memory pressure findings from recent RRD stats (best-effort)."""
-    try:
-        stats = vm_ops.vm_stats(conn, vm["id"])
-    except Exception:  # noqa: BLE001 — stats are advisory; never sink the RCA
-        return []
+def _pressure_findings(stats: dict, vm: dict) -> list[dict]:
+    """Preserve a measured fault when the other pressure metric is missing."""
     findings: list[dict] = []
     cpu = stats.get("cpuAvgPercent")
     mem = stats.get("memoryUsedPercent")
@@ -146,13 +142,34 @@ def vm_health_rca(conn: Any, vm_id: str | None = None) -> dict:
         input_truncated = page["truncated"]
 
     findings: list[dict] = []
+    incomplete: list[dict] = []
     stats_budget = len(vms) if vm_id else _STATS_VM_CAP
     for vm in vms:
         findings.extend(_state_findings(vm))
-        if (vm.get("powerState") or "").lower() == "running" and stats_budget > 0:
-            findings.extend(_pressure_findings(conn, vm))
-            stats_budget -= 1
+        key = vm.get("id")
+        state = (vm.get("powerState") or "").lower()
+        if not key or state not in {"running", "paused", "halted", "suspended"}:
+            incomplete.append({"id": key, "probe": "vm", "reason": "missing id or power state"})
+            continue
+        if state != "running":
+            continue
+        if vm.get("guestToolsDetected") is None:
+            incomplete.append({"id": key, "probe": "guestTools", "reason": "unknown"})
+        if not stats_budget:
+            incomplete.append({"id": key, "probe": "stats", "reason": "fleet cap"})
+            continue
+        stats_budget -= 1
+        try:
+            stats = vm_ops.vm_stats(conn, key)
+        except Exception as exc:  # noqa: BLE001 — preserve state findings and other VMs
+            incomplete.append({"id": key, "probe": "stats", "reason": type(exc).__name__})
+            continue
+        missing = [k for k in ("cpuAvgPercent", "memoryUsedPercent") if stats.get(k) is None]
+        if missing:
+            incomplete.append({"id": key, "probe": "stats", "missing": missing})
+        findings.extend(_pressure_findings(stats, vm))
 
+    complete = bool(vms) and not input_truncated and not incomplete
     severity_rank = {"high": 0, "medium": 1, "low": 2}
     findings.sort(key=lambda f: severity_rank.get(f["severity"], 3))
     # State the priority in the payload: a consumer — notably a smaller local
@@ -162,7 +179,9 @@ def vm_health_rca(conn: Any, vm_id: str | None = None) -> dict:
         "vmsAnalyzed": len(vms),
         "inputTruncated": input_truncated,
         "findings": findings,
-        "healthy": not findings,
+        "complete": complete,
+        "incompleteProbes": incomplete,
+        "healthy": False if findings else (True if complete else None),
         "thresholds": {
             "cpuPressurePercent": CPU_PRESSURE_PERCENT,
             "memoryPressureUsedPercent": MEMORY_PRESSURE_USED_PERCENT,

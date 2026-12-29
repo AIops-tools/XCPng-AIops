@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.11.3 — 2026-12-29
+
+- Reject empty, null or undecodable JSON reads with an explicit API error. Keep legitimate empty write acknowledgements.
+- Report VM pressure gaps, missing host patch data and capped RCA inputs explicitly. With incomplete evidence, healthy is null unless a fault is known. Preserve positive findings and bare XO action acknowledgements.
+
 ## v0.11.2 — 2026-12-29
 
 - Add bounded `secret set --stdin` input, retain hidden prompts and legacy `--value` compatibility, and warn about command-line exposure on stderr. Reject invalid or conflicting stdin before unlocking the credential store.

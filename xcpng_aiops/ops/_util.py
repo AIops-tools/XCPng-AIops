@@ -2,8 +2,8 @@
 
 Xen Orchestra REST ``/rest/v0`` collection endpoints return a bare JSON array
 (of objects when ``fields=`` is passed, of href strings otherwise); a few wrap
-results in ``{"data": [...]}``. ``as_list`` normalises all of these to a list
-of dicts. All API-returned text reaches the caller only after ``sanitize()``
+results in ``{"data": [...]}``. ``as_list`` requires object rows. A list of hrefs
+cannot answer a health query. All API-returned text reaches the caller only after ``sanitize()``
 (output hygiene).
 """
 
@@ -29,11 +29,10 @@ ANALYSIS_LIST_LIMIT = 1000
 
 def as_list(data: Any) -> list[dict]:
     """Normalise a collection endpoint's payload to a list of dicts."""
-    if isinstance(data, dict):
-        items = data.get("data", [])
-    else:
-        items = data
-    return [i for i in (items or []) if isinstance(i, dict)]
+    items = data.get("data") if isinstance(data, dict) else data
+    if not isinstance(items, list) or not all(isinstance(i, dict) for i in items):
+        raise ValueError("Expected an XO collection of objects. Check fields and API version.")
+    return items
 
 
 def s(value: Any, limit: int = 128) -> str:

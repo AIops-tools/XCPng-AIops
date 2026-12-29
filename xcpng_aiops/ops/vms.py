@@ -10,6 +10,7 @@ REST ``/rest/v0`` API and are mock-validated only — verify against a live XO.
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from xcpng_aiops.connection import _seg
@@ -110,7 +111,10 @@ def _series_avg(series: Any) -> float | None:
     """Average of the last few numeric samples of an RRD series."""
     if not isinstance(series, list):
         return None
-    tail = [v for v in series[-10:] if isinstance(v, (int, float))]
+    tail = [
+        v for v in series[-10:]
+        if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and v >= 0
+    ]
     if not tail:
         return None
     return sum(tail) / len(tail)
@@ -123,7 +127,7 @@ def vm_stats(conn: Any, vm_id: str, granularity: str = "seconds") -> dict:
     """
     data = conn.get(f"/vms/{_seg(vm_id)}/stats", params={"granularity": granularity})
     if not isinstance(data, dict):
-        return {"id": s(vm_id, 64), "stats": {}}
+        raise ValueError("Expected a VM statistics object.")
     stats = data.get("stats") or {}
     cpus = stats.get("cpus") or {}
     cpu_avgs = [
@@ -133,13 +137,16 @@ def vm_stats(conn: Any, vm_id: str, granularity: str = "seconds") -> dict:
     memory_total = _series_avg(stats.get("memory"))
     memory_free = _series_avg(stats.get("memoryFree"))
     used_pct = None
-    if memory_total and memory_free is not None:
+    if memory_total and memory_free is not None and memory_free <= memory_total:
         used_pct = round((memory_total - memory_free) / memory_total * 100, 1)
     return {
         "id": s(vm_id, 64),
         "granularity": s(granularity, 16),
         "interval": data.get("interval"),
-        "cpuAvgPercent": round(sum(cpu_avgs) / len(cpu_avgs), 1) if cpu_avgs else None,
+        "cpuAvgPercent": (
+            round(sum(cpu_avgs) / len(cpu_avgs), 1)
+            if cpu_avgs and len(cpu_avgs) == len(cpus) else None
+        ),
         "cpuCount": len(cpus) if isinstance(cpus, dict) else None,
         "memoryUsedPercent": used_pct,
     }
