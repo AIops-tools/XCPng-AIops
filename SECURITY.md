@@ -54,7 +54,7 @@ twins take a `dry_run` preview. Snapshot delete/revert are irreversible
 record, and record no undo token.
 
 ### SSL/TLS Verification
-`verify_ssl` defaults to true; disable only for self-signed lab certificates.
+`verify_ssl` defaults to true; trust the issuing CA and keep verification enabled.
 
 ### Output Hygiene
 All XO-API-returned text (VM/SR/host names, log messages, descriptions) is

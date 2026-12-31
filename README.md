@@ -127,7 +127,7 @@ config it produces:
 targets:
   - name: xo1
     url: https://xo.example.com   # the XO web origin (management plane)
-    verify_ssl: true              # set false only for self-signed lab certs
+    verify_ssl: true
     api_path: /rest/v0
 ```
 
@@ -135,9 +135,12 @@ Create the token in the XO UI (**user menu → Personal tokens**) or with
 `xo-cli --createToken`. For non-interactive use (MCP server, CI, cron) export
 the master password so the store can be unlocked without a prompt:
 
-```bash
-export XCPNG_AIOPS_MASTER_PASSWORD='your-master-password'
-```
+If the server needs to unlock `secrets.enc`, inject `XCPNG_AIOPS_MASTER_PASSWORD`
+at launch from a secret manager or a protected launcher. Check that the MCP
+client passes it to the server. Keep the value out of client JSON, shell
+history and logs. Restrict access to the process environment and its children.
+Client settings, legacy files and backups can contain plaintext even when
+the store is encrypted. Rotate exposed credentials and secure or remove old copies.
 
 > **Where that password then lives**: an exported variable is readable by
 > every process this shell starts and is recorded by shell history. On a
@@ -151,19 +154,23 @@ export XCPNG_AIOPS_MASTER_PASSWORD='your-master-password'
   "mcpServers": {
     "xcpng-aiops": {
       "command": "uvx",
-      "args": ["--from", "xcpng-aiops", "xcpng-aiops-mcp"],
-      "env": { "XCPNG_AIOPS_MASTER_PASSWORD": "your-master-password" }
+      "args": [
+        "--from",
+        "xcpng-aiops==0.11.4",
+        "xcpng-aiops-mcp"
+      ]
     }
   }
 }
 ```
 
-> **Env-block caveat**: MCP clients launch the server with a minimal
-> environment — your shell profile's exports are **not** inherited. Put
-> `XCPNG_AIOPS_MASTER_PASSWORD` (and, if you use them, `XCPNG_AIOPS_HOME` /
-> `XCPNG_AIOPS_CONFIG` / `XCPNG_AUDIT_APPROVED_BY`) in the `env` block above,
-> or the encrypted store cannot be unlocked and every tool returns a teaching
-> error.
+If the server needs to unlock `secrets.enc`, inject `XCPNG_AIOPS_MASTER_PASSWORD`
+at launch from a secret manager or a protected launcher. Check that the MCP
+client passes it to the server. Keep the value out of client JSON, shell
+history and logs. Restrict access to the process environment and its children.
+Client settings, legacy files and backups can contain plaintext even when
+the store is encrypted. Rotate exposed credentials and secure or remove old copies.
+
 
 ### Managing secrets
 

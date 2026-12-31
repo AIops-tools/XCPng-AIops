@@ -1,5 +1,13 @@
 # Live verification — xcpng-aiops
 
+## Deployment guidance — v0.11.4 (2026-12-31)
+
+Explain how to inject the master password at launch and protect process environments, legacy files and backups. Recommend trusted certificates and verified TLS for remote connections.
+
+Documentation review only. The examples describe deployment choices. They do not change defaults, enforce access controls or establish new live verification. Runtime and governance code are unchanged.
+
+References include [OWASP Secrets Management Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html).
+
 ## Response integrity — v0.11.3 (2026-12-29)
 
 Reject empty, null or undecodable JSON reads with an explicit API error. Keep legitimate empty write acknowledgements. Report VM pressure gaps, missing host patch data and capped RCA inputs explicitly. With incomplete evidence, healthy is null unless a fault is known. Preserve positive findings and bare XO action acknowledgements.
